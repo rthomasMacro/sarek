@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarek Tracker</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #75736c; --line: #e3e1da;
+    --accent: #2f6fb3; --good: #23864a; --goodbg: #e5f3ea; --borg: #b4561a; --chip: #efeee9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #201f1d; --ink: #ecebe6; --muted: #9a988f; --line: #33322e;
+      --accent: #6aa6e6; --good: #5cc584; --goodbg: #1d3326; --borg: #e08a4f; --chip: #2b2a27;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 16px;
+    grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .wrap { grid-template-columns: 1fr 320px; align-items: start; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+
+  /* Stats */
+  .stats { padding: 16px; position: sticky; top: 8px; z-index: 2; }
+  @media (min-width: 820px) { .stats { order: 2; top: 16px; } }
+  .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; }
+  .big .n { font-size: 52px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big .lbl { color: var(--muted); }
+  .done .n { color: var(--good); }
+  .draw { font-size: 18px; font-weight: 600; }
+  .next { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .bar { position: relative; height: 10px; background: var(--chip); border-radius: 99px; margin: 12px 0 4px; overflow: hidden; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 99px; transition: width .2s; }
+  .done .bar > i { background: var(--good); }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bonus { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); background: var(--chip); }
+  .done .bonus { background: var(--goodbg); color: var(--good); font-weight: 600; }
+  @media (max-width: 819px) {
+    .stats { padding: 12px 14px; }
+    .big .n { font-size: 40px; }
+    .big { margin-bottom: 4px; }
+    .ticks { display: none; }
+    .bar { margin: 8px 0 0; }
+    .bonus { margin-top: 8px; padding: 6px 9px; }
+    .types { max-height: 28vh; }
+  }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--accent); user-select: none; }
+  .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 40vh; overflow: auto; }
+  .chip { background: var(--chip); border-radius: 99px; padding: 3px 9px; font-size: 13px; }
+  .chip.solo { outline: 1px dashed var(--muted); }
+  .chip small { color: var(--muted); margin-left: 3px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* List */
+  .main { overflow: hidden; }
+  @media (min-width: 820px) { .main { order: 1; } }
+  .toolbar { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  input[type=search], input[type=text] { flex: 1; min-width: 140px; font: inherit; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .section { padding: 10px 14px 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0 0 8px; }
+  li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  li label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .nm { font-weight: 600; }
+  .ty { color: var(--muted); font-size: 13px; }
+  .txt { min-width: 0; }
+  li.on { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  li.borg .nm { text-decoration: line-through; color: var(--muted); }
+  .tag { font-size: 11px; color: var(--borg); border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+  .more { border: 0; background: none; color: var(--muted); padding: 4px 8px; font-size: 18px; line-height: 1; }
+  .menu { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 10px 46px; }
+  .menu button { font-size: 13px; padding: 5px 9px; }
+  .thumb { width: 44px; height: auto; aspect-ratio: 488 / 680; border-radius: 3px; flex: none; cursor: zoom-in;
+    background: var(--chip); object-fit: contain; border: 0; padding: 0; }
+  .thumb img { width: 100%; height: 100%; border-radius: 3px; display: block; }
+  .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 10; padding: 20px; cursor: zoom-out; }
+  .zoom.open { display: flex; }
+  .zoom img { max-width: min(488px, 100%); max-height: 100%; height: auto; border-radius: 4.75% / 3.5%; }
+  .credit { font-size: 12px; color: var(--muted); padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+  .empty { padding: 20px; color: var(--muted); text-align: center; }
+
+  /* Add dialog */
+  .add { display: none; padding: 12px; border-bottom: 1px solid var(--line); gap: 8px; flex-wrap: wrap; }
+  .add.open { display: flex; }
+  .add .row { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; }
+  .add label.ck { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section class="panel stats" id="stats" aria-live="polite">
+    <div class="eyebrow">Sarek · Federation</div>
+    <div class="big"><span class="n" id="count">0</span><span class="lbl">non-Borg creature types</span></div>
+    <div class="draw" id="draw">Draw 0 cards</div>
+    <div class="next" id="next"></div>
+    <div class="bar"><i id="fill" style="width:0"></i></div>
+    <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span></div>
+    <div class="bonus" id="bonus"></div>
+    <details>
+      <summary>Types in play</summary>
+      <div class="types" id="types"></div>
+      <div class="hint">Dashed types come from only one creature, so you lose them if it leaves.</div>
+    </details>
+  </section>
+
+  <section class="panel main">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search name or type…" aria-label="Search">
+      <button id="addBtn">+ Card / token</button>
+      <button id="clearBtn">Clear battlefield</button>
+    </div>
+    <form class="add" id="addForm">
+      <div class="row">
+        <input type="text" id="addName" placeholder="Name (e.g. Saproling token)" required>
+        <input type="text" id="addTypes" placeholder="Creature types (e.g. Fungus Saproling)" required>
+      </div>
+      <div class="row" style="align-items:center; justify-content:space-between">
+        <label class="ck"><input type="checkbox" id="addKeep" checked> Keep in my list</label>
+        <span style="display:flex; gap:8px">
+          <button type="button" id="addCancel">Cancel</button>
+          <button type="submit" class="primary">Add &amp; tick</button>
+        </span>
+      </div>
+    </form>
+    <div id="list"></div>
+    <div class="credit" id="credit" hidden>Card images from Scryfall. Card images and text © Wizards of the Coast.</div>
+  </section>
+</div>
+
+<div class="zoom" id="zoom" role="dialog" aria-label="Card image"><img alt=""></div>
+<script>
+const DECK = [
+  ["Sarek, Federation Ambassador","Vulcan Advisor"],
+  ["Aven Eternal","Zombie Bird Warrior"],
+  ["Bard, King of Dale","Human Noble Archer"],
+  ["Baxter, Fly in the Ointment","Insect Mutant Scientist"],
+  ["Beast Whisperer","Elf Druid"],
+  ["Chasm Skulker","Squid Horror"],
+  ["Coiling Oracle","Snake Elf Druid"],
+  ["Conclave Mentor","Centaur Cleric"],
+  ["Diligent Zookeeper","Human Citizen Ally"],
+  ["Dominion Supervisor","Vorta Doctor"],
+  ["Dr. Joseph M'Benga","Human Doctor"],
+  ["Dryad Arbor","Dryad"],
+  ["Emrakul's Messenger","Eldrazi Faerie Rogue"],
+  ["Evolution Witness","Elf Shaman Mutant"],
+  ["Faeburrow Elder","Treefolk Druid"],
+  ["Gamma Grotesque","Gamma Horror Villain"],
+  ["Golden-Tail Trainer","Fox Samurai"],
+  ["Hydroid Krasis","Jellyfish Hydra Beast"],
+  ["Kutzil, Malamet Exemplar","Cat Warrior"],
+  ["Leatherhead, Iron Gator","Crocodile Mutant Rogue"],
+  ["Leatherhead, Swamp Stalker","Crocodile Mutant Rogue"],
+  ["Lonis, Genetics Expert","Snake Elf Detective"],
+  ["Mikey & Leo, Chaos & Order","Mutant Ninja Turtle"],
+  ["Mikey & Mona, Mutant Sitters","Mutant Ninja Turtle Lizard"],
+  ["Morska, Undersea Sleuth","Vedalken Fish Detective"],
+  ["Ouroboroid","Plant Wurm"],
+  ["Pet Avengers","Dragon Cat Dog Bird Frog Hero"],
+  ["Phlox, Unorthodox Doctor","Denobulan Doctor"],
+  ["Ranger en-Vec","Human Soldier Archer"],
+  ["Samwise Gamgee","Halfling Peasant"],
+  ["Seton's Scout","Centaur Scout Archer"],
+  ["Sharktocrab","Shark Octopus Crab"],
+  ["Skatewing Spy","Vedalken Rogue Mutant"],
+  ["Splinter & Leo, Father & Son","Mutant Ninja Rat Turtle"],
+  ["Stonework Packbeast","Beast Cleric Rogue Warrior Wizard"],
+  ["Tajuru Paragon","Elf Cleric"],
+  ["Twitching Doll","Spider Toy"],
+  ["Undercover Skrull","Skrull Shapeshifter Villain"],
+  ["Unruly Krasis","Shark Octopus Lizard"],
+  ["Volo, Itinerant Scholar","Human Wizard"],
+  ["Eldrazi Spawn token (Emrakul's Messenger)","Eldrazi Spawn", true],
+  ["Mutant token (Splinter & Leo)","Mutant", true],
+  ["Hero token (Pet Avengers)","Hero", true],
+];
+
+const KEY = "sarek-tracker-v1";
+const parseTypes = s => (s.includes(",") ? s.split(",") : s.trim().split(/\s+/))
+  .map(t => t.trim()).filter(Boolean)
+  .map(t => t.split(" ").map(w => w[0].toUpperCase() + w.slice(1)).join(" "));
+
+let cards = DECK.map(([name, t, token], i) => ({ id: "d" + i, name, types: parseTypes(t), token: !!token, on: false, borg: false }));
+let openMenu = null;
+
+// Load saved state (one browser only; fine if unavailable)
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved) {
+    const byId = Object.fromEntries((saved.cards || []).map(c => [c.id, c]));
+    cards = cards.filter(c => !(saved.removed || []).includes(c.id)).map(c => byId[c.id] ? { ...c, on: byId[c.id].on, borg: byId[c.id].borg, types: byId[c.id].types || c.types } : c);
+    for (const c of saved.cards || []) if (c.id.startsWith("u")) cards.push(c);
+    removed = saved.removed || [];
+  }
+} catch (e) {}
+var removed = (typeof removed !== "undefined" && removed) || [];
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ cards: cards.filter(c => !c.temp), removed })); } catch (e) {}
+}
+
+const isBorg = c => c.borg || c.types.some(t => /^(borg|changeling|all)$/i.test(t));
+
+function recount() {
+  const hits = new Map();
+  for (const c of cards) {
+    if (!c.on || isBorg(c)) continue;
+    for (const t of new Set(c.types.map(x => x.toLowerCase()))) {
+      const label = c.types.find(x => x.toLowerCase() === t);
+      const cur = hits.get(t) || { label, n: 0 };
+      cur.n++; hits.set(t, cur);
+    }
+  }
+  const n = hits.size, draws = Math.floor(n / 5), toNext = 5 - (n % 5);
+  document.getElementById("count").textContent = n;
+  document.getElementById("draw").textContent = `Draw ${draws} card${draws === 1 ? "" : "s"}`;
+  document.getElementById("next").textContent = `${toNext} more type${toNext === 1 ? "" : "s"} for the next card`;
+  document.getElementById("fill").style.width = Math.min(100, n / 15 * 100) + "%";
+  const done = draws >= 3;
+  document.getElementById("stats").classList.toggle("done", done);
+  document.getElementById("bonus").textContent = done
+    ? "Put two +1/+1 counters on each creature you control!"
+    : `${15 - n} more type${15 - n === 1 ? "" : "s"} for the +1/+1 counters`;
+  const box = document.getElementById("types");
+  const sorted = [...hits.values()].sort((a, b) => a.label.localeCompare(b.label));
+  box.innerHTML = sorted.length
+    ? sorted.map(h => `<span class="chip${h.n === 1 ? " solo" : ""}">${esc(h.label)}${h.n > 1 ? `<small>×${h.n}</small>` : ""}</span>`).join("")
+    : `<span class="hint">Nothing ticked yet.</span>`;
+}
+
+const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function row(c) {
+  const borg = isBorg(c);
+  const tag = c.borg ? `<span class="tag">counts as Borg</span>` : borg ? `<span class="tag">Borg — ignored</span>` : "";
+  const menu = openMenu === c.id ? `
+    <div class="menu">
+      <button data-act="borg" data-id="${c.id}">${c.borg ? "No longer Borg" : "Counts as Borg right now"}</button>
+      <button data-act="edit" data-id="${c.id}">Edit types</button>
+      <button data-act="remove" data-id="${c.id}">Remove from list</button>
+    </div>` : "";
+  return `<li class="${c.on ? "on" : ""} ${borg ? "borg" : ""}">
+      ${imgs[key(c.name)] ? `<button class="thumb" data-act="zoom" data-id="${c.id}" aria-label="Show ${esc(c.name)}"><img src="${esc(imgs[key(c.name)].small)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : ""}
+      <label><input type="checkbox" data-id="${c.id}" ${c.on ? "checked" : ""}>
+        <span class="txt"><span class="nm">${esc(c.name)}</span>${tag}<br><span class="ty">${esc(c.types.join(" "))}</span></span></label>
+      <button class="more" data-act="menu" data-id="${c.id}" aria-label="More options for ${esc(c.name)}">⋯</button>
+    </li>${menu ? `<li style="border-top:0; padding:0; display:block">${menu}</li>` : ""}`;
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const match = c => !q || c.name.toLowerCase().includes(q) || c.types.join(" ").toLowerCase().includes(q);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const inPlay = cards.filter(c => c.on && match(c)).sort(byName);
+  const rest = cards.filter(c => !c.on && match(c)).sort((a, b) => (a.token - b.token) || byName(a, b));
+  let html = "";
+  if (inPlay.length) html += `<div class="section">On the battlefield (${inPlay.length})</div><ul>${inPlay.map(row).join("")}</ul>`;
+  if (rest.length) html += `<div class="section">${inPlay.length ? "Not in play" : "Your creatures"}</div><ul>${rest.map(row).join("")}</ul>`;
+  if (!html) html = `<div class="empty">No cards match “${esc(q)}”.</div>`;
+  document.getElementById("list").innerHTML = html;
+  recount();
+}
+
+const find = id => cards.find(c => c.id === id);
+
+document.getElementById("list").addEventListener("change", e => {
+  const c = e.target.dataset.id && find(e.target.dataset.id);
+  if (!c) return;
+  c.on = e.target.checked;
+  if (!c.on) c.borg = false;
+  save(); render();
+});
+
+document.getElementById("list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const c = find(b.dataset.id);
+  const act = b.dataset.act;
+  if (act === "zoom") {
+    const z = document.getElementById("zoom");
+    z.querySelector("img").src = imgs[key(c.name)].normal;
+    z.querySelector("img").alt = c.name;
+    z.classList.add("open");
+    return;
+  }
+  if (act === "menu") { openMenu = openMenu === c.id ? null : c.id; }
+  if (act === "borg") { c.borg = !c.borg; if (c.borg) c.on = true; openMenu = null; }
+  if (act === "edit") {
+    // Inline edit: swap the menu for a text field
+    const li = b.closest(".menu");
+    li.innerHTML = `<input type="text" value="${esc(c.types.join(" "))}" style="flex:1"><button class="primary">Save</button>`;
+    const inp = li.querySelector("input"); inp.focus();
+    const commit = () => { const t = parseTypes(inp.value); if (t.length) { c.types = t; } openMenu = null; save(); render(); };
+    li.querySelector("button").onclick = commit;
+    inp.onkeydown = ev => { if (ev.key === "Enter") commit(); };
+    return;
+  }
+  if (act === "remove") {
+    cards = cards.filter(x => x !== c);
+    if (c.id.startsWith("d")) removed.push(c.id);
+    openMenu = null;
+  }
+  save(); render();
+});
+
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  cards = cards.filter(c => !c.temp);
+  cards.forEach(c => { c.on = false; c.borg = false; });
+  save(); render();
+});
+
+const form = document.getElementById("addForm");
+document.getElementById("addBtn").addEventListener("click", () => { form.classList.toggle("open"); document.getElementById("addName").focus(); });
+document.getElementById("addCancel").addEventListener("click", () => form.classList.remove("open"));
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const name = document.getElementById("addName").value.trim();
+  const types = parseTypes(document.getElementById("addTypes").value);
+  if (!name || !types.length) return;
+  const keep = document.getElementById("addKeep").checked;
+  cards.push({ id: "u" + Date.now(), name, types, token: /token/i.test(name), on: true, borg: false, temp: !keep });
+  form.reset(); document.getElementById("addKeep").checked = true; form.classList.remove("open");
+  save(); render(); loadImages();
+});
+
+// ---- Card images from Scryfall (one batched request, cached in this browser) ----
+const IMGKEY = "sarek-tracker-images-v1";
+const key = n => n.toLowerCase();
+let imgs = {};
+try { imgs = JSON.parse(localStorage.getItem(IMGKEY) || "{}"); } catch (e) {}
+
+async function loadImages() {
+  const wanted = [...new Set(cards.filter(c => !c.token && !/token/i.test(c.name)).map(c => c.name))]
+    .filter(n => !imgs[key(n)]);
+  for (let i = 0; i < wanted.length; i += 75) {
+    const chunk = wanted.slice(i, i + 75);
+    try {
+      const res = await fetch("https://api.scryfall.com/cards/collection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ identifiers: chunk.map(name => ({ name })) })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const card of data.data || []) {
+        const uris = card.image_uris || (card.card_faces && card.card_faces[0].image_uris);
+        if (!uris) continue;
+        const entry = { small: uris.small, normal: uris.normal };
+        imgs[key(card.name)] = entry;
+        // Double-faced cards come back as "Front // Back"; also store the front name
+        if (card.name.includes(" // ")) imgs[key(card.name.split(" // ")[0])] = entry;
+      }
+      if (i + 75 < wanted.length) await new Promise(r => setTimeout(r, 150)); // be polite to Scryfall
+    } catch (e) { return; } // offline, or the host blocks outside requests
+  }
+  try { localStorage.setItem(IMGKEY, JSON.stringify(imgs)); } catch (e) {}
+  render();
+}
+
+document.getElementById("zoom").addEventListener("click", e => e.currentTarget.classList.remove("open"));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("zoom").classList.remove("open"); });
+
+const _render = render;
+render = function () {
+  _render();
+  document.getElementById("credit").hidden = !Object.keys(imgs).length;
+};
+
+render();
+loadImages();
+</script>
+</body>
+</html>
