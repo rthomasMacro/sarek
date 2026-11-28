@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarek Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&display=swap">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #75736c; --line: #e3e1da;
+    --accent: #2f6fb3; --good: #23864a; --goodbg: #e5f3ea; --borg: #b4561a; --chip: #efeee9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #201f1d; --ink: #ecebe6; --muted: #9a988f; --line: #33322e;
+      --accent: #6aa6e6; --good: #5cc584; --goodbg: #1d3326; --borg: #e08a4f; --chip: #2b2a27;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 16px;
+    grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .wrap { grid-template-columns: 1fr 320px; align-items: start; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+
+  /* Game panel */
+  .wrap > * { min-width: 0; }
+  .game { grid-column: 1 / -1; padding: 14px; display: grid; gap: 14px;
+    grid-template-columns: 1fr; align-items: center; }
+  @media (max-width: 819px) {
+    .cmdr .art { width: 70px; }
+    .life .val { font-size: 64px; }
+    .lifebtns button { flex: 1; min-width: 0; }
+  }
+  @media (min-width: 820px) { .game { grid-template-columns: auto 1fr auto; } }
+  .cmdr { display: flex; gap: 12px; align-items: center; }
+  .cmdr .art { width: 92px; aspect-ratio: 488 / 680; border-radius: 6px; background: var(--chip);
+    border: 0; padding: 0; cursor: zoom-in; flex: none; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: var(--muted); text-align: center; overflow: hidden; }
+  @media (min-width: 820px) { .cmdr .art { width: 120px; } }
+  .cmdr .art img { width: 100%; height: 100%; display: block; }
+  .cmdr .who { font-weight: 700; line-height: 1.2; }
+  .mini { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .mini b { color: var(--ink); font-size: 16px; min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .step { width: 30px; height: 30px; padding: 0; border-radius: 99px; font-size: 16px; line-height: 1; flex: none; }
+  .life { text-align: center; }
+  .life .val { font-size: 72px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; position: relative; display: inline-block; }
+  @media (min-width: 820px) { .life .val { font-size: 92px; } }
+  .life .val.low { color: #c2412c; }
+  .delta { position: absolute; left: 100%; top: 0; margin-left: 6px; font-size: 20px; font-weight: 700; color: var(--muted); opacity: 0; transition: opacity .3s; }
+  .delta.show { opacity: 1; }
+  .lifebtns { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  .lifebtns button { min-width: 52px; padding: 10px 0; font-size: 17px; font-weight: 600; }
+  .side { grid-column: 1 / -1; display: grid; gap: 10px; }
+  @media (min-width: 820px) { .side { grid-column: auto; min-width: 250px; } }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .box h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .opp { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .opp .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .opp b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+  .lethal { color: #c2412c; }
+  .gamebar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .settings[hidden] { display: none; }
+  .settings { display: grid; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .settings label { display: grid; gap: 4px; color: var(--muted); }
+  .settings input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+
+  /* Stats */
+  .stats { padding: 16px; position: sticky; top: 8px; z-index: 2; }
+  @media (min-width: 820px) { .stats { order: 2; top: 16px; } }
+  .eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; }
+  .big .n { font-size: 52px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big .lbl { color: var(--muted); }
+  .done .n { color: var(--good); }
+  .draw { font-size: 18px; font-weight: 600; }
+  .next { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .bar { position: relative; height: 10px; background: var(--chip); border-radius: 99px; margin: 12px 0 4px; overflow: hidden; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 99px; transition: width .2s; }
+  .done .bar > i { background: var(--good); }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bonus { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); background: var(--chip); }
+  .done .bonus { background: var(--goodbg); color: var(--good); font-weight: 600; }
+  @media (max-width: 819px) {
+    .stats { padding: 12px 14px; }
+    .big .n { font-size: 40px; }
+    .big { margin-bottom: 4px; }
+    .ticks { display: none; }
+    .bar { margin: 8px 0 0; }
+    .bonus { margin-top: 8px; padding: 6px 9px; }
+    .types { max-height: 28vh; }
+  }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--accent); user-select: none; }
+  .types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 40vh; overflow: auto; }
+  .chip { background: var(--chip); border-radius: 99px; padding: 3px 9px; font-size: 13px; }
+  .chip.solo { outline: 1px dashed var(--muted); }
+  .chip small { color: var(--muted); margin-left: 3px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* List */
+  .main { overflow: hidden; }
+  @media (min-width: 820px) { .main { order: 1; } }
+  .toolbar { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  input[type=search], input[type=text] { flex: 1; min-width: 140px; font: inherit; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .section { padding: 10px 14px 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0 0 8px; }
+  li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: 0; }
+  li label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .nm { font-weight: 600; }
+  .ty { color: var(--muted); font-size: 13px; }
+  .txt { min-width: 0; }
+  li.on { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  li.borg .nm { text-decoration: line-through; color: var(--muted); }
+  .tag { font-size: 11px; color: var(--borg); border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+  .more { border: 0; background: none; color: var(--muted); padding: 4px 8px; font-size: 18px; line-height: 1; }
+  .menu { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 10px 46px; }
+  .menu button { font-size: 13px; padding: 5px 9px; }
+  .thumb { width: 64px; height: auto; aspect-ratio: 488 / 680; border-radius: 3px; flex: none; cursor: zoom-in;
+    background: var(--chip); object-fit: contain; border: 0; padding: 0; }
+  @media (min-width: 820px) { .thumb { width: 72px; } }
+  .thumb img { width: 100%; height: 100%; border-radius: 3px; display: block; }
+  .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 10; padding: 20px; cursor: zoom-out; }
+  .zoom.open { display: flex; }
+  .zoom img { max-width: min(488px, 100%); max-height: 100%; height: auto; border-radius: 4.75% / 3.5%; }
+  .credit { font-size: 12px; color: var(--muted); padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+  .empty { padding: 20px; color: var(--muted); text-align: center; }
+
+  /* Add dialog */
+  .add { display: none; padding: 12px; border-bottom: 1px solid var(--line); gap: 8px; flex-wrap: wrap; }
+  .add.open { display: flex; }
+  .add .row { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; }
+  .add label.ck { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+
+  /* ================= Starship console theme ================= */
+  :root, :root * { }
+  :root {
+    --bg: #000; --panel: #000; --ink: #ffd9a8; --muted: #b48a6a; --line: #2a1d14;
+    --accent: #ff9c00; --good: #99ccff; --goodbg: #0d1f33; --borg: #ff5a4e; --chip: #1a120c;
+    --c1: #ff9c00; --c2: #ffb36b; --c3: #cc99cc; --c4: #9999ff; --c5: #ffcc99; --c6: #cc6666;
+    color-scheme: dark;
+  }
+  body { background: #000 var(--stars, none) repeat; color: var(--ink);
+    font-family: "Antonio", "Arial Narrow", "Roboto Condensed", sans-serif; letter-spacing: .02em; font-size: 17px; }
+  .wrap { max-width: 1100px; }
+
+  /* Header strip */
+  .bridge { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 6px; height: 46px; }
+  .bridge .cap { background: var(--c1); width: 90px; border-radius: 23px 0 0 23px; }
+  .bridge .title { color: var(--c1); font-size: 30px; font-weight: 700; text-transform: uppercase; line-height: 46px;
+    padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 70%; }
+  .bridge .fill { flex: 1; background: var(--c3); min-width: 20px; }
+  .bridge .seg { background: var(--c4); width: 70px; color: #000; font-size: 13px; text-align: right; padding: 26px 8px 0 0; }
+  .bridge .end { background: var(--c2); width: 46px; border-radius: 0 23px 23px 0; }
+  @media (max-width: 600px) { .bridge .title { font-size: 20px; max-width: 78%; } .bridge { height: 38px; } .bridge .title { line-height: 38px; } .bridge .seg { display: none; } .bridge .cap { width: 40px; } }
+
+  /* Panels get an "elbow" frame: thick top bar + thicker left bar, rounded outer corner */
+  .panel { background: rgba(0,0,0,.88); border: 0; border-radius: 44px 0 0 0;
+    border-top: 14px solid var(--frame, var(--c1)); border-left: 26px solid var(--frame, var(--c1)); }
+  .game  { --frame: var(--c1); }
+  .main  { --frame: var(--c3); }
+  .stats { --frame: var(--c4); }
+  .panel::after { content: ""; display: block; }
+
+  .eyebrow, .section, .box h3, summary { text-transform: uppercase; letter-spacing: .08em; }
+  .eyebrow { color: var(--c2); font-size: 14px; }
+  .section { color: #000; background: var(--c5); display: inline-block; margin: 10px 14px 4px; padding: 1px 12px; border-radius: 12px; font-size: 13px; }
+  .box { border: 0; border-left: 8px solid var(--c4); border-radius: 0; background: #07070f; }
+  .box h3 { color: var(--c4); font-size: 15px; }
+
+  /* Pills */
+  button { font-family: inherit; text-transform: uppercase; letter-spacing: .06em; border: 0; color: #000;
+    background: var(--c2); border-radius: 99px; padding: 8px 18px; font-weight: 600; }
+  button:hover { filter: brightness(1.15); border: 0; }
+  button:active { filter: brightness(.85); }
+  button.primary { background: var(--c1); color: #000; }
+  #addBtn { background: var(--c3); } #clearBtn { background: var(--c6); }
+  #newGame { background: var(--c6); } #settingsBtn { background: var(--c4); }
+  #newGame.primary { background: #ff3b30; color: #000; }
+  .step { background: var(--c4); color: #000; font-size: 18px; font-weight: 700; padding: 0; }
+  .lifebtns button:nth-child(1) { background: var(--c6); }
+  .lifebtns button:nth-child(2) { background: var(--c2); }
+  .lifebtns button:nth-child(3) { background: var(--c4); }
+  .lifebtns button:nth-child(4) { background: var(--c3); }
+  .lifebtns button { border-radius: 99px; font-size: 20px; }
+  .more { background: transparent; color: var(--c3); font-size: 22px; }
+  .menu button { background: var(--c3); }
+  .thumb { background: #111; border-radius: 4px; }
+
+  /* Readouts */
+  .life .val { color: var(--c1); font-weight: 700; font-size: 96px; text-shadow: 0 0 18px rgba(255,156,0,.35); }
+  @media (max-width: 819px) { .life .val { font-size: 76px; } }
+  .life .val.low { color: #ff3b30; text-shadow: 0 0 18px rgba(255,59,48,.45); }
+  .delta { color: var(--c5); }
+  .big .n { color: var(--c4); font-weight: 700; text-shadow: 0 0 16px rgba(153,153,255,.35); }
+  .done .n { color: var(--c1); text-shadow: 0 0 16px rgba(255,156,0,.4); }
+  .big .lbl, .next, .hint, .ty, .opp .name, .mini { color: var(--muted); }
+  .draw { color: var(--c5); font-size: 22px; text-transform: uppercase; }
+  .cmdr .who { color: var(--c5); font-size: 20px; text-transform: uppercase; }
+  .nm { color: var(--c5); font-weight: 600; letter-spacing: .03em; }
+  .opp b, .mini b { color: var(--c1); font-size: 20px; }
+  .lethal { color: #ff3b30 !important; }
+
+  /* Segmented progress bar */
+  .bar { height: 16px; border-radius: 0; background: repeating-linear-gradient(90deg, #22180f 0 calc(100%/15 - 3px), #000 0 calc(100%/15)); }
+  .bar > i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--c4) 0 calc(1100px/15/3), transparent 0 0);
+    background: var(--c4); -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--segs, 15) - 3px), transparent 0 calc(100% / var(--segs, 15))); }
+  .done .bar > i { background: var(--c1); }
+  .bonus { background: #120d08; border-left: 6px solid var(--c6); border-radius: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .done .bonus { background: #1f1300; border-left-color: var(--c1); color: var(--c1); }
+  summary { color: var(--c3); }
+  .chip { background: var(--c3); color: #000; border-radius: 99px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+  .chip:nth-child(3n+2) { background: var(--c4); } .chip:nth-child(3n) { background: var(--c5); }
+  .chip.solo { outline: 0; box-shadow: inset 0 0 0 2px #000, 0 0 0 2px currentColor; }
+  .chip small { color: #000; opacity: .7; }
+
+  /* List */
+  li { border-top: 1px solid #1d140d; }
+  li.on { background: linear-gradient(90deg, rgba(255,156,0,.16), rgba(255,156,0,0) 70%); }
+  li input[type=checkbox] { accent-color: var(--c1); width: 22px; height: 22px; }
+  .tag { color: var(--borg); text-transform: uppercase; }
+  .toolbar { border-bottom: 2px solid var(--c3); }
+  input[type=search], input[type=text], input[type=number], .settings input {
+    background: #0b0805 !important; color: var(--c5) !important; border: 0 !important; border-bottom: 2px solid var(--c1) !important;
+    border-radius: 0 !important; font-family: inherit; letter-spacing: .04em; }
+  ::placeholder { color: #7a5c45; text-transform: uppercase; }
+  .credit { border-top: 2px solid var(--c3); color: var(--muted); }
+  .add { border-bottom: 2px solid var(--c3); }
+  .zoom { background: rgba(0,0,0,.85); }
+  @media (max-width: 819px) { .panel { border-left-width: 14px; border-top-width: 9px; border-radius: 28px 0 0 0; } }
+
+  /* ================= Neon green palette ================= */
+  :root {
+    --ink: #c8ffd4; --muted: #5fa276; --accent: #39ff6a; --borg: #ff4d4d; --chip: #06140b; --line: #0f2a18;
+    --c1: #39ff6a; --c2: #8dff4f; --c3: #00d98b; --c4: #1fae55; --c5: #c8ffd4; --c6: #5c8f6c;
+    --good: #39ff6a; --goodbg: #062611;
+  }
+  body { background-color: #000;
+    background-image:
+      linear-gradient(rgba(57,255,106,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,255,106,.045) 1px, transparent 1px),
+      radial-gradient(ellipse at 50% -10%, rgba(57,255,106,.12), transparent 60%),
+      var(--stars, none);
+    background-size: 32px 32px, 32px 32px, 100% 100%, auto;
+    background-attachment: fixed, fixed, fixed, scroll; }
+  .panel { background: rgba(0,8,3,.9); box-shadow: 0 0 24px rgba(57,255,106,.12); }
+  .game { --frame: #39ff6a; } .main { --frame: #00d98b; } .stats { --frame: #1fae55; }
+  .bridge .title { color: #39ff6a; text-shadow: 0 0 12px rgba(57,255,106,.6); }
+  .bridge .cap { background: #39ff6a; } .bridge .fill { background: #1fae55; }
+  .bridge .seg { background: #00d98b; } .bridge .music { background: #8dff4f; }
+  .bridge .music.playing { background: #39ff6a; box-shadow: 0 0 14px rgba(57,255,106,.8); }
+  button { box-shadow: 0 0 10px rgba(57,255,106,.18); }
+  #addBtn { background: #00d98b; } #clearBtn { background: #5c8f6c; }
+  #newGame { background: #5c8f6c; } #settingsBtn { background: #1fae55; }
+  #newGame.primary { background: #ff4d4d; }
+  .step { background: #1fae55; }
+  .lifebtns button:nth-child(1) { background: #5c8f6c; }
+  .lifebtns button:nth-child(2) { background: #8dff4f; }
+  .lifebtns button:nth-child(3) { background: #39ff6a; }
+  .lifebtns button:nth-child(4) { background: #00d98b; }
+  .menu button { background: #00d98b; }
+  .more { color: #00d98b; box-shadow: none; }
+  .life .val { color: #39ff6a; text-shadow: 0 0 22px rgba(57,255,106,.55); }
+  .life .val.low { color: #ff4d4d; text-shadow: 0 0 20px rgba(255,77,77,.5); }
+  .big .n { color: #8dff4f; text-shadow: 0 0 16px rgba(141,255,79,.45); }
+  .done .n { color: #39ff6a; text-shadow: 0 0 22px rgba(57,255,106,.7); }
+  .opp b, .mini b { color: #39ff6a; }
+  .box { background: #020d06; border-left-color: #1fae55; } .box h3 { color: #39ff6a; }
+  .bar { background: repeating-linear-gradient(90deg, #0a2414 0 calc(100%/15 - 3px), #000 0 calc(100%/15)); }
+  .bar > i, .done .bar > i { background: #39ff6a; box-shadow: 0 0 10px rgba(57,255,106,.7); }
+  .bonus { background: #031008; border-left-color: #5c8f6c; }
+  .done .bonus { background: #062611; border-left-color: #39ff6a; color: #39ff6a; }
+  .chip { background: #00d98b; } .chip:nth-child(3n+2) { background: #39ff6a; } .chip:nth-child(3n) { background: #8dff4f; }
+  li { border-top-color: #0b1f12; }
+  li.on { background: linear-gradient(90deg, rgba(57,255,106,.16), rgba(57,255,106,0) 70%); }
+  li input[type=checkbox] { accent-color: #39ff6a; }
+  .toolbar, .credit, .add { border-color: #00d98b; }
+  input[type=search], input[type=text], input[type=number], .settings input { background: #020d06 !important; color: #c8ffd4 !important; border-bottom-color: #39ff6a !important; }
+  ::placeholder { color: #3f7552; }
+  summary { color: #00d98b; }
+  .bridge .music { background: var(--c2); color: #000; border-radius: 0 23px 23px 0; padding: 0 16px 0 12px; height: 100%; font-size: 15px; }
+  .bridge .music.playing { background: var(--c1); }
+  @media (max-width: 600px) {
+    .bridge .title { flex: 1 1 auto; min-width: 0; max-width: none; padding: 0 8px; }
+    .bridge .fill { display: none; }
+    .bridge .cap { width: 28px; }
+    .bridge .music { flex: none; padding: 0 14px 0 10px; }
+  }
+
+  /* Ship schematic card wall backdrop */
+  .cardwall { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 12px; align-content: start; }
+  .cardwall img { width: 100%; height: auto; aspect-ratio: 488 / 680; display: block; border-radius: 4.75% / 3.5%; }
+  body.wall .panel { background: #000; }
+  body.custom-bg .cardwall, body.plain .cardwall { display: none; }
+  body.custom-bg { background-image: linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,.7)), var(--custom-bg) !important;
+    background-size: cover !important; background-position: center !important; background-attachment: fixed !important; }
+  .bgrow { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="cardwall" id="cardwall" aria-hidden="true"></div>
+<div class="wrap">
+
+  <header class="bridge" aria-hidden="false">
+    <div class="cap"></div>
+    <div class="title">Federation Type Monitor</div>
+    <div class="fill"></div>
+    <div class="seg" id="readout">00-000</div>
+    <button class="music" id="musicBtn" aria-label="Pick a music file to play">Music</button>
+    <input type="file" id="musicFile" accept="audio/*" hidden>
+    <audio id="musicAudio" loop></audio>
+  </header>
+
+  <section class="panel game" id="game">
+    <div class="cmdr">
+      <button class="art" id="cmdrArt" aria-label="Show commander card">Commander</button>
+      <div>
+        <div class="eyebrow">Commander</div>
+        <div class="who" id="cmdrName"></div>
+        <div class="mini">Tax
+          <button class="step" data-g="tax" data-d="-1" aria-label="Lower commander tax">−</button>
+          <b id="tax">+0</b>
+          <button class="step" data-g="tax" data-d="1" aria-label="Cast commander again (+2 tax)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="life">
+      <div class="eyebrow">Life</div>
+      <div class="val" id="life">40<span class="delta" id="delta"></span></div>
+      <div class="lifebtns">
+        <button data-g="life" data-d="-5">−5</button>
+        <button data-g="life" data-d="-1">−1</button>
+        <button data-g="life" data-d="1">+1</button>
+        <button data-g="life" data-d="5">+5</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="box">
+        <h3>Commander damage taken</h3>
+        <div id="opps"></div>
+      </div>
+      <div class="box opp" style="padding:8px 12px">
+        <span class="name">Poison counters</span>
+        <button class="step" data-g="poison" data-d="-1" aria-label="Remove poison counter">−</button>
+        <b id="poison">0</b>
+        <button class="step" data-g="poison" data-d="1" aria-label="Add poison counter">+</button>
+      </div>
+      <div class="gamebar">
+        <button id="newGame">New game</button>
+        <button id="settingsBtn">Game settings</button>
+      </div>
+      <div class="settings" id="settings" hidden>
+        <label>Commander <input type="text" id="setCmdr"></label>
+        <label>Starting life <input type="number" id="setLife" min="1" max="999"></label>
+        <label>Opponents (comma separated) <input type="text" id="setOpps"></label>
+        <label>Background</label>
+        <div class="bgrow">
+          <button type="button" id="bgPick">Use my own picture</button>
+          <button type="button" id="bgReset">Card wall</button>
+          <button type="button" id="bgPlain">Plain</button>
+          <input type="file" id="bgFile" accept="image/*" hidden>
+        </div>
+        <button class="primary" id="saveSettings">Save settings</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel stats" id="stats" aria-live="polite">
+    <div class="eyebrow">Sarek · Federation</div>
+    <div class="big"><span class="n" id="count">0</span><span class="lbl">non-Borg creature types</span></div>
+    <div class="draw" id="draw">Draw 0 cards</div>
+    <div class="next" id="next"></div>
+    <div class="bar"><i id="fill" style="width:0"></i></div>
+    <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span></div>
+    <div class="bonus" id="bonus"></div>
+    <details>
+      <summary>Types in play</summary>
+      <div class="types" id="types"></div>
+      <div class="hint">Dashed types come from only one creature, so you lose them if it leaves.</div>
+    </details>
+  </section>
+
+  <section class="panel main">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search name or type…" aria-label="Search">
+      <button id="addBtn">+ Card / token</button>
+      <button id="clearBtn">Clear battlefield</button>
+    </div>
+    <form class="add" id="addForm">
+      <div class="row">
+        <input type="text" id="addName" placeholder="Name (e.g. Saproling token)" required>
+        <input type="text" id="addTypes" placeholder="Creature types (e.g. Fungus Saproling)" required>
+      </div>
+      <div class="row" style="align-items:center; justify-content:space-between">
+        <label class="ck"><input type="checkbox" id="addKeep" checked> Keep in my list</label>
+        <span style="display:flex; gap:8px">
+          <button type="button" id="addCancel">Cancel</button>
+          <button type="submit" class="primary">Add &amp; tick</button>
+        </span>
+      </div>
+    </form>
+    <div id="list"></div>
+    <div class="credit" id="credit" hidden>Card images from Scryfall. Card images and text © Wizards of the Coast.</div>
+  </section>
+</div>
+
+<div class="zoom" id="zoom" role="dialog" aria-label="Card image"><img alt=""></div>
+<script>
+const DECK = [
+  ["Sarek, Federation Ambassador","Vulcan Advisor"],
+  ["Aven Eternal","Zombie Bird Warrior"],
+  ["Bard, King of Dale","Human Noble Archer"],
+  ["Baxter, Fly in the Ointment","Insect Mutant Scientist"],
+  ["Beast Whisperer","Elf Druid"],
+  ["Chasm Skulker","Squid Horror"],
+  ["Coiling Oracle","Snake Elf Druid"],
+  ["Conclave Mentor","Centaur Cleric"],
+  ["Diligent Zookeeper","Human Citizen Ally"],
+  ["Dominion Supervisor","Vorta Doctor"],
+  ["Dr. Joseph M'Benga","Human Doctor"],
+  ["Dryad Arbor","Dryad"],
+  ["Emrakul's Messenger","Eldrazi Faerie Rogue"],
+  ["Evolution Witness","Elf Shaman Mutant"],
+  ["Faeburrow Elder","Treefolk Druid"],
+  ["Gamma Grotesque","Gamma Horror Villain"],
+  ["Golden-Tail Trainer","Fox Samurai"],
+  ["Hydroid Krasis","Jellyfish Hydra Beast"],
+  ["Kutzil, Malamet Exemplar","Cat Warrior"],
+  ["Leatherhead, Iron Gator","Crocodile Mutant Rogue"],
+  ["Leatherhead, Swamp Stalker","Crocodile Mutant Rogue"],
+  ["Lonis, Genetics Expert","Snake Elf Detective"],
+  ["Mikey & Leo, Chaos & Order","Mutant Ninja Turtle"],
+  ["Mikey & Mona, Mutant Sitters","Mutant Ninja Turtle Lizard"],
+  ["Morska, Undersea Sleuth","Vedalken Fish Detective"],
+  ["Ouroboroid","Plant Wurm"],
+  ["Pet Avengers","Dragon Cat Dog Bird Frog Hero"],
+  ["Phlox, Unorthodox Doctor","Denobulan Doctor"],
+  ["Ranger en-Vec","Human Soldier Archer"],
+  ["Samwise Gamgee","Halfling Peasant"],
+  ["Seton's Scout","Centaur Scout Archer"],
+  ["Sharktocrab","Shark Octopus Crab"],
+  ["Skatewing Spy","Vedalken Rogue Mutant"],
+  ["Splinter & Leo, Father & Son","Mutant Ninja Rat Turtle"],
+  ["Stonework Packbeast","Beast Cleric Rogue Warrior Wizard"],
+  ["Tajuru Paragon","Elf Cleric"],
+  ["Twitching Doll","Spider Toy"],
+  ["Undercover Skrull","Skrull Shapeshifter Villain"],
+  ["Unruly Krasis","Shark Octopus Lizard"],
+  ["Volo, Itinerant Scholar","Human Wizard"],
+  ["Eldrazi Spawn token (Emrakul's Messenger)","Eldrazi Spawn", true],
+  ["Mutant token (Splinter & Leo)","Mutant", true],
+  ["Hero token (Pet Avengers)","Hero", true],
+];
+
+const KEY = "sarek-tracker-v1";
+const parseTypes = s => (s.includes(",") ? s.split(",") : s.trim().split(/\s+/))
+  .map(t => t.trim()).filter(Boolean)
+  .map(t => t.split(" ").map(w => w[0].toUpperCase() + w.slice(1)).join(" "));
+
+let cards = DECK.map(([name, t, token], i) => ({ id: "d" + i, name, types: parseTypes(t), token: !!token, on: false, borg: false }));
+let openMenu = null;
+
+// Load saved state (one browser only; fine if unavailable)
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved) {
+    const byId = Object.fromEntries((saved.cards || []).map(c => [c.id, c]));
+    cards = cards.filter(c => !(saved.removed || []).includes(c.id)).map(c => byId[c.id] ? { ...c, on: byId[c.id].on, borg: byId[c.id].borg, types: byId[c.id].types || c.types } : c);
+    for (const c of saved.cards || []) if (c.id.startsWith("u")) cards.push(c);
+    removed = saved.removed || [];
+  }
+} catch (e) {}
+var removed = (typeof removed !== "undefined" && removed) || [];
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ cards: cards.filter(c => !c.temp), removed })); } catch (e) {}
+}
+
+const isBorg = c => c.borg || c.types.some(t => /^(borg|changeling|all)$/i.test(t));
+
+function recount() {
+  const hits = new Map();
+  for (const c of cards) {
+    if (!c.on || isBorg(c)) continue;
+    for (const t of new Set(c.types.map(x => x.toLowerCase()))) {
+      const label = c.types.find(x => x.toLowerCase() === t);
+      const cur = hits.get(t) || { label, n: 0 };
+      cur.n++; hits.set(t, cur);
+    }
+  }
+  const n = hits.size, draws = Math.floor(n / 5), toNext = 5 - (n % 5);
+  document.getElementById("count").textContent = n;
+  document.getElementById("draw").textContent = `Draw ${draws} card${draws === 1 ? "" : "s"}`;
+  document.getElementById("next").textContent = `${toNext} more type${toNext === 1 ? "" : "s"} for the next card`;
+  document.getElementById("fill").style.width = Math.min(100, n / 15 * 100) + "%";
+  const done = draws >= 3;
+  document.getElementById("stats").classList.toggle("done", done);
+  document.getElementById("bonus").textContent = done
+    ? "Put two +1/+1 counters on each creature you control!"
+    : `${15 - n} more type${15 - n === 1 ? "" : "s"} for the +1/+1 counters`;
+  const box = document.getElementById("types");
+  const sorted = [...hits.values()].sort((a, b) => a.label.localeCompare(b.label));
+  box.innerHTML = sorted.length
+    ? sorted.map(h => `<span class="chip${h.n === 1 ? " solo" : ""}">${esc(h.label)}${h.n > 1 ? `<small>×${h.n}</small>` : ""}</span>`).join("")
+    : `<span class="hint">Nothing ticked yet.</span>`;
+}
+
+const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function row(c) {
+  const borg = isBorg(c);
+  const tag = c.borg ? `<span class="tag">counts as Borg</span>` : borg ? `<span class="tag">Borg — ignored</span>` : "";
+  const menu = openMenu === c.id ? `
+    <div class="menu">
+      <button data-act="borg" data-id="${c.id}">${c.borg ? "No longer Borg" : "Counts as Borg right now"}</button>
+      <button data-act="edit" data-id="${c.id}">Edit types</button>
+      <button data-act="remove" data-id="${c.id}">Remove from list</button>
+    </div>` : "";
+  return `<li class="${c.on ? "on" : ""} ${borg ? "borg" : ""}">
+      ${imgs[key(c.name)] ? `<button class="thumb" data-act="zoom" data-id="${c.id}" aria-label="Show ${esc(c.name)}"><img src="${esc(imgs[key(c.name)].small)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>` : ""}
+      <label><input type="checkbox" data-id="${c.id}" ${c.on ? "checked" : ""}>
+        <span class="txt"><span class="nm">${esc(c.name)}</span>${tag}<br><span class="ty">${esc(c.types.join(" "))}</span></span></label>
+      <button class="more" data-act="menu" data-id="${c.id}" aria-label="More options for ${esc(c.name)}">⋯</button>
+    </li>${menu ? `<li style="border-top:0; padding:0; display:block">${menu}</li>` : ""}`;
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const match = c => !q || c.name.toLowerCase().includes(q) || c.types.join(" ").toLowerCase().includes(q);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const inPlay = cards.filter(c => c.on && match(c)).sort(byName);
+  const rest = cards.filter(c => !c.on && match(c)).sort((a, b) => (a.token - b.token) || byName(a, b));
+  let html = "";
+  if (inPlay.length) html += `<div class="section">On the battlefield (${inPlay.length})</div><ul>${inPlay.map(row).join("")}</ul>`;
+  if (rest.length) html += `<div class="section">${inPlay.length ? "Not in play" : "Your creatures"}</div><ul>${rest.map(row).join("")}</ul>`;
+  if (!html) html = `<div class="empty">No cards match “${esc(q)}”.</div>`;
+  document.getElementById("list").innerHTML = html;
+  recount();
+}
+
+const find = id => cards.find(c => c.id === id);
+
+document.getElementById("list").addEventListener("change", e => {
+  const c = e.target.dataset.id && find(e.target.dataset.id);
+  if (!c) return;
+  c.on = e.target.checked;
+  if (!c.on) c.borg = false;
+  save(); render();
+});
+
+document.getElementById("list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const c = find(b.dataset.id);
+  const act = b.dataset.act;
+  if (act === "zoom") {
+    const z = document.getElementById("zoom");
+    z.querySelector("img").src = imgs[key(c.name)].normal;
+    z.querySelector("img").alt = c.name;
+    z.classList.add("open");
+    return;
+  }
+  if (act === "menu") { openMenu = openMenu === c.id ? null : c.id; }
+  if (act === "borg") { c.borg = !c.borg; if (c.borg) c.on = true; openMenu = null; }
+  if (act === "edit") {
+    // Inline edit: swap the menu for a text field
+    const li = b.closest(".menu");
+    li.innerHTML = `<input type="text" value="${esc(c.types.join(" "))}" style="flex:1"><button class="primary">Save</button>`;
+    const inp = li.querySelector("input"); inp.focus();
+    const commit = () => { const t = parseTypes(inp.value); if (t.length) { c.types = t; } openMenu = null; save(); render(); };
+    li.querySelector("button").onclick = commit;
+    inp.onkeydown = ev => { if (ev.key === "Enter") commit(); };
+    return;
+  }
+  if (act === "remove") {
+    cards = cards.filter(x => x !== c);
+    if (c.id.startsWith("d")) removed.push(c.id);
+    openMenu = null;
+  }
+  save(); render();
+});
+
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  cards = cards.filter(c => !c.temp);
+  cards.forEach(c => { c.on = false; c.borg = false; });
+  save(); render();
+});
+
+const form = document.getElementById("addForm");
+document.getElementById("addBtn").addEventListener("click", () => { form.classList.toggle("open"); document.getElementById("addName").focus(); });
+document.getElementById("addCancel").addEventListener("click", () => form.classList.remove("open"));
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const name = document.getElementById("addName").value.trim();
+  const types = parseTypes(document.getElementById("addTypes").value);
+  if (!name || !types.length) return;
+  const keep = document.getElementById("addKeep").checked;
+  cards.push({ id: "u" + Date.now(), name, types, token: /token/i.test(name), on: true, borg: false, temp: !keep });
+  form.reset(); document.getElementById("addKeep").checked = true; form.classList.remove("open");
+  save(); render(); loadImages();
+});
+
+// ---- Card images from Scryfall (one batched request, cached in this browser) ----
+const IMGKEY = "sarek-tracker-images-v1";
+const key = n => n.toLowerCase();
+let imgs = {};
+try { imgs = JSON.parse(localStorage.getItem(IMGKEY) || "{}"); } catch (e) {}
+
+async function loadImages() {
+  const wanted = [...new Set(cards.filter(c => !c.token && !/token/i.test(c.name)).map(c => c.name).concat(typeof game !== 'undefined' ? [game.commander] : []))]
+    .filter(n => !imgs[key(n)]);
+  for (let i = 0; i < wanted.length; i += 75) {
+    const chunk = wanted.slice(i, i + 75);
+    try {
+      const res = await fetch("https://api.scryfall.com/cards/collection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ identifiers: chunk.map(name => ({ name })) })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const card of data.data || []) {
+        const uris = card.image_uris || (card.card_faces && card.card_faces[0].image_uris);
+        if (!uris) continue;
+        const entry = { small: uris.small, normal: uris.normal };
+        imgs[key(card.name)] = entry;
+        // Double-faced cards come back as "Front // Back"; also store the front name
+        if (card.name.includes(" // ")) imgs[key(card.name.split(" // ")[0])] = entry;
+      }
+      if (i + 75 < wanted.length) await new Promise(r => setTimeout(r, 150)); // be polite to Scryfall
+    } catch (e) { return; } // offline, or the host blocks outside requests
+  }
+  try { localStorage.setItem(IMGKEY, JSON.stringify(imgs)); } catch (e) {}
+  render();
+}
+
+document.getElementById("zoom").addEventListener("click", e => e.currentTarget.classList.remove("open"));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("zoom").classList.remove("open"); });
+
+const _render = render;
+render = function () {
+  _render();
+  document.getElementById("credit").hidden = !Object.keys(imgs).length;
+};
+
+// ---- Game panel: life, commander, tax, poison, commander damage ----
+const GKEY = "sarek-tracker-game-v1";
+let game = { commander: "Sarek, Federation Ambassador", startLife: 40, opponents: ["Opponent 1", "Opponent 2", "Opponent 3"],
+             life: 40, tax: 0, poison: 0, cmdrDmg: {} };
+try { Object.assign(game, JSON.parse(localStorage.getItem(GKEY) || "{}")); } catch (e) {}
+const saveGame = () => { try { localStorage.setItem(GKEY, JSON.stringify(game)); } catch (e) {} };
+
+let deltaSum = 0, deltaTimer = null;
+function showDelta(d) {
+  deltaSum += d;
+  const el = document.getElementById("delta");
+  el.textContent = (deltaSum > 0 ? "+" : "") + deltaSum;
+  el.classList.add("show");
+  clearTimeout(deltaTimer);
+  deltaTimer = setTimeout(() => { el.classList.remove("show"); deltaSum = 0; }, 1500);
+}
+
+function renderGame() {
+  const lifeEl = document.getElementById("life");
+  lifeEl.firstChild.nodeValue = game.life;
+  lifeEl.classList.toggle("low", game.life <= 10);
+  document.getElementById("tax").textContent = "+" + game.tax * 2;
+  document.getElementById("poison").textContent = game.poison;
+  document.getElementById("poison").classList.toggle("lethal", game.poison >= 10);
+  document.getElementById("cmdrName").textContent = game.commander;
+  const art = document.getElementById("cmdrArt");
+  const im = imgs[key(game.commander)];
+  art.innerHTML = im ? `<img src="${esc(im.normal)}" alt="${esc(game.commander)}" onerror="this.replaceWith(document.createTextNode('No image'))">` : esc(game.commander.split(",")[0]);
+  document.getElementById("opps").innerHTML = game.opponents.map((o, i) => {
+    const v = game.cmdrDmg[o] || 0;
+    return `<div class="opp"><span class="name">${esc(o)}</span>
+      <button class="step" data-g="cmdr" data-o="${i}" data-d="-1" aria-label="Less damage from ${esc(o)}">−</button>
+      <b class="${v >= 21 ? "lethal" : ""}">${v}</b>
+      <button class="step" data-g="cmdr" data-o="${i}" data-d="1" aria-label="More damage from ${esc(o)}">+</button></div>`;
+  }).join("") || `<span class="hint">Add opponents in Game settings.</span>`;
+}
+
+document.getElementById("game").addEventListener("click", e => {
+  const b = e.target.closest("button[data-g]");
+  if (!b) return;
+  const d = Number(b.dataset.d);
+  if (b.dataset.g === "life") { game.life += d; showDelta(d); }
+  if (b.dataset.g === "tax") game.tax = Math.max(0, game.tax + d);
+  if (b.dataset.g === "poison") game.poison = Math.max(0, game.poison + d);
+  if (b.dataset.g === "cmdr") {
+    const o = game.opponents[b.dataset.o];
+    const cur = game.cmdrDmg[o] || 0;
+    if (cur + d < 0) return;
+    game.cmdrDmg[o] = cur + d;
+    game.life -= d; showDelta(-d); // commander damage is also life loss
+  }
+  saveGame(); renderGame();
+});
+
+document.getElementById("cmdrArt").addEventListener("click", () => {
+  const im = imgs[key(game.commander)];
+  if (!im) return;
+  const z = document.getElementById("zoom");
+  z.querySelector("img").src = im.normal; z.querySelector("img").alt = game.commander;
+  z.classList.add("open");
+});
+
+// New game: two taps, so a stray tap can't wipe a game in progress
+const ng = document.getElementById("newGame");
+let ngArmed = null;
+ng.addEventListener("click", () => {
+  if (!ngArmed) {
+    ng.textContent = "Tap again to reset"; ng.classList.add("primary");
+    ngArmed = setTimeout(() => { ng.textContent = "New game"; ng.classList.remove("primary"); ngArmed = null; }, 3000);
+    return;
+  }
+  clearTimeout(ngArmed); ngArmed = null; ng.textContent = "New game"; ng.classList.remove("primary");
+  Object.assign(game, { life: game.startLife, tax: 0, poison: 0, cmdrDmg: {} });
+  cards = cards.filter(c => !c.temp);
+  cards.forEach(c => { c.on = false; c.borg = false; });
+  saveGame(); save(); render(); renderGame();
+});
+
+document.getElementById("settingsBtn").addEventListener("click", () => {
+  const box = document.getElementById("settings");
+  box.hidden = !box.hidden;
+  document.getElementById("setCmdr").value = game.commander;
+  document.getElementById("setLife").value = game.startLife;
+  document.getElementById("setOpps").value = game.opponents.join(", ");
+});
+document.getElementById("saveSettings").addEventListener("click", () => {
+  const cmdr = document.getElementById("setCmdr").value.trim();
+  if (cmdr) game.commander = cmdr;
+  const sl = parseInt(document.getElementById("setLife").value, 10);
+  if (sl > 0) game.startLife = sl;
+  game.opponents = document.getElementById("setOpps").value.split(",").map(x => x.trim()).filter(Boolean);
+  document.getElementById("settings").hidden = true;
+  saveGame(); renderGame(); loadImages();
+});
+
+const _render2 = render;
+render = function () { _render2(); renderGame(); };
+
+// ---- Starfield background (drawn once, original art) ----
+(function () {
+  const W = 600, H = 600; let dots = "";
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 140; i++) {
+    const r = rnd() < 0.08 ? 1.4 : rnd() < 0.3 ? 0.9 : 0.5;
+    const o = (0.35 + rnd() * 0.65).toFixed(2);
+    const tint = rnd() < 0.35 ? "#8dff9f" : "#e6ffe9";
+    dots += `<circle cx="${(rnd()*W).toFixed(1)}" cy="${(rnd()*H).toFixed(1)}" r="${r}" fill="${tint}" opacity="${o}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${dots}</svg>`;
+  document.body.style.setProperty("--stars", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  // Little console readout in the header that ticks along
+  const ro = document.getElementById("readout");
+  const tick = () => { const d = new Date(); ro.textContent = String(d.getHours()).padStart(2,"0") + "-" + String(d.getMinutes()*60 + d.getSeconds()).padStart(4,"0"); };
+  tick(); setInterval(tick, 1000);
+})();
+
+// ---- Music: plays a file the user picks from their own device (not saved anywhere) ----
+(function () {
+  const btn = document.getElementById("musicBtn"), file = document.getElementById("musicFile"), audio = document.getElementById("musicAudio");
+  let url = null;
+  const label = () => { btn.textContent = !url ? "Music" : audio.paused ? "Play" : "Pause"; btn.classList.toggle("playing", !!url && !audio.paused); };
+  btn.addEventListener("click", () => {
+    if (!url) { file.click(); return; }
+    if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+  });
+  // Long-press / right-click the button to choose a different song
+  btn.addEventListener("contextmenu", e => { e.preventDefault(); file.click(); });
+  file.addEventListener("change", () => {
+    const f = file.files[0]; if (!f) return;
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(f); audio.src = url; audio.volume = 0.5;
+    audio.play().catch(() => {}); file.value = "";
+  });
+  audio.addEventListener("play", label); audio.addEventListener("pause", label);
+  label();
+})();
+
+// ---- Background: wall of the TRK ship schematic card images (whole and unaltered), plain, or the user's own picture ----
+const BG = "sarek-tracker-bg-v1", BGMODE = "sarek-tracker-bgmode-v1";
+let bgMode = "wall";
+try { bgMode = localStorage.getItem(BGMODE) || "wall"; } catch (e) {}
+// Scryfall's "Beam Me Up Bundle Ship Schematics" section of Star Trek (TRK): collector numbers 550–557
+const SCHEM_KEY = "sarek-tracker-schematics-v1";
+const SCHEM_NUMS = ["550", "551", "552", "553", "554", "555", "556", "557"];
+let schematics = [];
+try { schematics = JSON.parse(localStorage.getItem(SCHEM_KEY) || "[]"); } catch (e) {}
+let schemLoading = false;
+async function loadSchematics() {
+  if (schematics.length || schemLoading) return;
+  schemLoading = true;
+  try {
+    const res = await fetch("https://api.scryfall.com/cards/collection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ identifiers: SCHEM_NUMS.map(n => ({ set: "trk", collector_number: n })) })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      schematics = (data.data || []).map(c => {
+        const u = c.image_uris || (c.card_faces && c.card_faces[0].image_uris);
+        return u ? u.normal : null;
+      }).filter(Boolean);
+      try { localStorage.setItem(SCHEM_KEY, JSON.stringify(schematics)); } catch (e) {}
+    }
+  } catch (e) {} // offline, or the host blocks outside requests
+  schemLoading = false;
+  if (schematics.length) applyBg();
+}
+function buildWall() {
+  const wall = document.getElementById("cardwall");
+  const list = schematics.slice();
+  if (!list.length) { wall.innerHTML = ""; document.body.classList.remove("wall"); loadSchematics(); return; }
+  if (wall.dataset.n == list.length) return;
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  const fill = []; while (fill.length < 72) fill.push(...list);
+  wall.innerHTML = fill.slice(0, 72).map(u => `<img src="${esc(u)}" alt="" onerror="this.remove()">`).join("");
+  wall.dataset.n = list.length;
+}
+function applyBg() {
+  let custom = null; try { custom = localStorage.getItem(BG); } catch (e) {}
+  document.body.classList.toggle("custom-bg", bgMode === "custom" && !!custom);
+  document.body.classList.toggle("plain", bgMode === "plain");
+  if (custom) document.body.style.setProperty("--custom-bg", `url("${custom}")`);
+  if (bgMode === "wall") { buildWall(); document.body.classList.toggle("wall", !!document.getElementById("cardwall").children.length); }
+  else document.body.classList.remove("wall");
+}
+const setMode = m => { bgMode = m; try { localStorage.setItem(BGMODE, m); } catch (e) {} applyBg(); };
+document.getElementById("bgReset").addEventListener("click", () => setMode("wall"));
+document.getElementById("bgPlain").addEventListener("click", () => setMode("plain"));
+const bgFile = document.getElementById("bgFile");
+document.getElementById("bgPick").addEventListener("click", () => bgFile.click());
+bgFile.addEventListener("change", () => {
+  const f = bgFile.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", 0.8);
+    try { localStorage.setItem(BG, url); } catch (e) {}
+    document.body.style.setProperty("--custom-bg", `url("${url}")`);
+    URL.revokeObjectURL(img.src); bgFile.value = "";
+    setMode("custom");
+  };
+  img.src = URL.createObjectURL(f);
+});
+const _render3 = render;
+render = function () { _render3(); applyBg(); };
+
+render();
+loadImages();
+</script>
+</body>
+</html>
